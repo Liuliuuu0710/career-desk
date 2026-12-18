@@ -1,0 +1,14 @@
+BEGIN;
+CREATE TABLE jobs(id INTEGER PRIMARY KEY,company TEXT,title TEXT,city TEXT);
+CREATE TABLE sources(id TEXT PRIMARY KEY,job INTEGER REFERENCES jobs,payload TEXT);
+CREATE TABLE applications(id INTEGER PRIMARY KEY,job INTEGER REFERENCES jobs,source TEXT UNIQUE REFERENCES sources,material TEXT,analysis TEXT,profile TEXT,updated TEXT,status TEXT);
+CREATE TABLE events(at TEXT,aid INTEGER REFERENCES applications,status TEXT,detail TEXT);
+CREATE TABLE approvals(aid INTEGER REFERENCES applications,at TEXT,decision TEXT,digest TEXT,material TEXT);
+CREATE TABLE evidence(aid INTEGER REFERENCES applications,at TEXT,proof TEXT UNIQUE,status TEXT);
+CREATE TABLE mail(id TEXT PRIMARY KEY,thread TEXT,at TEXT,recipient TEXT,subject TEXT,files TEXT,status TEXT);
+CREATE TABLE messages(id TEXT PRIMARY KEY,thread TEXT,at TEXT,sender TEXT,content TEXT,kind TEXT);
+CREATE TABLE inbox(id INTEGER PRIMARY KEY,at TEXT,content TEXT,filename TEXT,parsed TEXT,aid INTEGER REFERENCES applications);
+CREATE TABLE feedback(id INTEGER PRIMARY KEY,aid INTEGER REFERENCES applications,at TEXT,kind TEXT,content TEXT);
+CREATE TABLE interviews(id INTEGER PRIMARY KEY,aid INTEGER REFERENCES applications,at TEXT,detail TEXT);
+PRAGMA user_version=1;
+COMMIT;
