@@ -33,15 +33,25 @@ def match_role(job, cfg, options):
         title,
     )
     if not product and hit(
-        r"communityintern|usergrowthintern|社区调研实习|海外运营实习|增长实习", title
+        r"community(?:operations)?intern|creatoroperationsintern|usergrowthintern|社区调研实习|用户研究实习|海外运营|增长实习|增长运营|内容创意运营|AI创作运营|AI创意运营|海外AI内容创作者",
+        title,
     ):
-        product = hit("社区运营|社区研究|用户研究|内容运营|用户增长|增长实验", jd)
+        product = hit(
+            "社区运营|社区研究|用户研究|内容运营|用户增长|增长实验|用户互动|增长策略|用户访谈|用户反馈|用户转化|网站转化|测试AI.*工具|communityengagement|userfeedback",
+            jd,
+        )
     if hit("交互场景解决方案实习", title):
         product = hit("产品设计|产品方案", jd) and hit("需求|PRD", jd)
-    if hit("AI视频工具内容运营|海外社媒运营", title):
-        product = hit("产品.*增长|用户访谈|运营策略", jd)
+    if hit("内容运营|海外社媒运营|海外AI内容|海外新媒体运营", title) and not product:
+        product = hit(
+            "用户增长|增长实验|用户访谈|运营策略|用户反馈|用户转化|海外内容增长", jd
+        )
+    if job.get("role_type") in ("产品经理", "产品运营") and hit(
+        "产品能力|需求分析|用户访谈|需求调研|产品迭代|产品设计|增长实验", jd
+    ):
+        product = True
     engineering = hit(
-        r"工程师|产品工程|研发实习|算法实习|研究实习|开发实习|ProductEngineer|FDE|视觉设计|视频剪辑|内容制作",
+        r"工程师|产品工程|研发实习|算法实习|(?<!用户)(?<!人因)研究实习|开发实习|ProductEngineer|FDE|视觉设计|视频剪辑|内容制作",
         title,
     )
     hardware = hit(
@@ -50,7 +60,17 @@ def match_role(job, cfg, options):
     creative = hit(
         "AIGC|AI创作|AI图像|视频创作|生成式3D|AI内容创作|视频生成|AI视频|图像生成|数字人|创作工具|文生图|文生视频"
     )
-    ai = hit(r"(?<![a-z])AI(?![a-z])|大模型|智能体|Agent|LLM|生成式|多模态") or creative
+    ai = (
+        bool(re.search(r"\bAI\b", text, re.I))
+        or hit(r"(?<![a-z])AI(?![a-z])|大模型|智能体|Agent|LLM|生成式|多模态")
+        or creative
+    )
+    # An optional productivity tool does not establish the product domain.
+    if hit("AI应用探索", jd) and not hit(
+        "AI方向|AI产品|AI策略|大模型产品|智能体|AI应用产品|Agent产品|人工智能产品|AIGC产品",
+        text,
+    ):
+        ai = False
     big = any(has(k, job["company"]) for k in policy["companies"])
     track = (
         "硬件与具身产品" if hardware else "AIGC 产品" if creative else "AI 产品与运营"
@@ -59,6 +79,7 @@ def match_role(job, cfg, options):
     reason = ""
     if (
         engineering
+        or hit("工程师|算法研发", job.get("role_type", ""))
         or excluded
         or hit("模型训练|后训练实践|数据工程", jd)
         and not hit("产品经理|产品运营|产品实习生|策略运营实习生", title)
@@ -68,7 +89,9 @@ def match_role(job, cfg, options):
         reason = "缺少目标产品或运营职责"
     elif track not in policy["tracks"]:
         reason = "不在当前意向方向"
-    elif hit("注册文档|注册资料", jd) or hit("达人及代理|投放执行|线索增长", jd):
+    elif hit("注册文档|注册资料|复制发布至|复制粘贴发布", jd) or hit(
+        "达人及代理|投放执行|线索增长", jd
+    ):
         reason = "主要工作偏注册材料或营销执行"
     elif hit("前后端开发与部署|独立完成前后端|负责模型训练", jd):
         reason = "包含开发部署或训练硬要求"

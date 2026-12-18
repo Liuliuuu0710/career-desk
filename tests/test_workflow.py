@@ -314,6 +314,13 @@ class Workflow(unittest.TestCase):
         self.assertEqual(a["analysis"]["resume"], "视频.pdf")
         self.assertIn("冲突", str(a["analysis"]["risks"]))
 
+    def test_preference_does_not_exclude_other_cohorts(self):
+        a = crm.application(
+            self.db, self.add(jd="统招在校生，27届优先，参与AI产品需求设计")
+        )
+        self.assertEqual(a["analysis"]["checks"]["毕业届别"], "待确认")
+        self.assertIn("届别偏好", str(a["analysis"]["risks"]))
+
     def test_intent_evidence_and_refresh(self):
         cfg = crm.read("settings")
         c = cfg["profiles"]["cn"]

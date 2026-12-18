@@ -11,9 +11,29 @@ from greetings import greeting
 
 class Discovery(unittest.TestCase):
     def setUp(self):
-        directory = [dict(name="Site"+str(i),url="https://"+host+".example.org/campus/position",layout=kind) for i,(host,kind) in enumerate([("one","post"),("two","campus"),("three","union"),("four","ats"),("five","ats"),("six","ats")])]
+        directory = [
+            dict(
+                name="Site" + str(i),
+                url="https://" + host + ".example.org/campus/position",
+                layout=kind,
+            )
+            for i, (host, kind) in enumerate(
+                [
+                    ("one", "post"),
+                    ("two", "campus"),
+                    ("three", "union"),
+                    ("four", "ats"),
+                    ("five", "ats"),
+                    ("six", "ats"),
+                ]
+            )
+        ]
         original = crm.read
-        mock=patch.object(crm,"read",side_effect=lambda key:directory if key=="companies" else original(key))
+        mock = patch.object(
+            crm,
+            "read",
+            side_effect=lambda key: directory if key == "companies" else original(key),
+        )
         mock.start()
         self.addCleanup(mock.stop)
 
@@ -91,7 +111,17 @@ class Discovery(unittest.TestCase):
                     channel="企业官网",
                 )
                 self.assertEqual(
-                    len(discovery.discover(db, [j, dict(j, jd="变动")])), 1
+                    len(
+                        discovery.discover(
+                            db,
+                            [
+                                j,
+                                dict(j, jd="变动"),
+                                dict(j, url="https://example.org/repost"),
+                            ],
+                        )
+                    ),
+                    1,
                 )
                 self.assertFalse(
                     discovery.discover(

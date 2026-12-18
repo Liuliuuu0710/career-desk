@@ -413,7 +413,8 @@ function render() {
     const companies = S.companies.slice().sort((a, b) => a.priority - b.priority)
     page.innerHTML = box(
       '关注清单 · ' + companies.length + ' 家',
-      btn('company', '添加公司') + (companies.length ? '' : muted('清单仅保存在本机。先添加公司名称，招聘列表网址可以稍后补充。')) +
+      btn('company', '添加公司') +
+        (companies.length ? '' : muted('清单仅保存在本机。先添加公司名称，招聘列表网址可以稍后补充。')) +
         '　<a href="/?page=winter">寒假实习</a>　<a href="/?page=remote">跨境远程</a>' +
         '<div class="tools"><select id="sector" aria-label="方向">' +
         options(['全部方向', ...new Set(companies.map((c) => c.sector).filter(Boolean))]) +
@@ -453,7 +454,13 @@ function render() {
                     .filter(Boolean)
                     .join(' · '),
                 ) +
-                (c.campaign ? link(c.campaign, c.campaign_label) : '') + (c.platform_url?link(c.platform_url,'实习僧企业页')+'　':'') +
+                (c.campaign ? link(c.campaign, c.campaign_label) : '') +
+                (c.platform_url
+                  ? link(
+                      c.platform_url,
+                      c.platform_url.includes('/intern/') ? '实习僧原帖' : '实习僧企业页',
+                    ) + '　'
+                  : '') +
                 btn('inquire', '联系招聘方', S.companies.indexOf(c), 'compact') +
                 (jobs.length ? companyJobs(jobs) : muted('持续关注 · 暂无匹配岗位')) +
                 (S.scannable.includes(c.name) ? btn('scan', '更新官网岗位', c.name, 'compact') : '') +
@@ -1133,14 +1140,24 @@ async function act(op, id) {
       company: id,
       platform: op === 'platformScan',
     })
-    const status = {end:'已到末页',single:'仅核对可见列表',limit:'本次达到页数上限',empty:'未读取到可识别的岗位卡片',timeout:'翻页未完成，保留已读结果',repeat:'遇到重复页面，已停止'}[stop]
-    const summary = `已读 ${pages} 页 · 去重 ${total} 个职位 · 方向初筛 ${listed} 个 · 新链接 ${fresh} 个 · ${status}`
+    const status = {
+      end: '已到末页',
+      single: '仅核对可见列表',
+      limit: '本次达到页数上限',
+      empty: '未读取到可识别的岗位卡片',
+      timeout: '读取超时，保留已读结果',
+      partial: '部分卡片无法识别',
+      repeat: '遇到重复页面，已停止',
+    }[stop]
+    const summary = `已读 ${pages} 页 · 读取 ${total} 张职位卡片 · 方向初筛 ${listed} 个 · 新链接 ${fresh} 个 · ${status}`
     if (!progress.isConnected || !dlg.open) return
     if (!urls.length) {
       progress.textContent = summary
       return
     }
-    let done = 0, added = 0, failed = 0
+    let done = 0,
+      added = 0,
+      failed = 0
     for (const url of urls) {
       if (!progress.isConnected || !dlg.open) break
       progress.textContent = summary + '，正在核对 ' + (done + 1) + ' / ' + urls.length
@@ -1155,12 +1172,13 @@ async function act(op, id) {
           await refresh()
           return
         }
-        results.insertAdjacentHTML('beforeend',row(h(e.message),link(url,'待核对')))
+        results.insertAdjacentHTML('beforeend', row(h(e.message), link(url, '待核对')))
         failed++
         done++
       }
     }
-    progress.textContent = summary + `。检查 ${done} 条，新增 ${added} 条，未完成 ${failed} 条。未对外发送。`
+    progress.textContent =
+      summary + `。检查 ${done} 条，新增 ${added} 条，未完成 ${failed} 条。未对外发送。`
     await refresh()
     return
   }
@@ -1194,14 +1212,31 @@ async function act(op, id) {
         '</h2>' +
         input('companyName', '公司名称', c.name) +
         input('companyURL', '招聘网址', c.url) +
-        `<label>列表类型<select id="layout">${Object.entries({'':'自动识别飞书招聘，其他网址仅收藏',ats:'通用职位列表 /position/编号/detail',campus:'校园招聘 /campus/position/编号',post:'职位列表 post_detail.html',union:'校园招聘 /web/position/detail',positions:'详情核对 /campus/positions/编号'}).map(([k,v])=>`<option value="${k}" ${c.layout===k?'selected':''}>${v}</option>`).join('')}</select></label>` +
-        input('entry', '入口名称' , c.entry || '招聘入口') +
+        `<label>列表类型<select id="layout">${Object.entries({
+          '': '自动识别飞书招聘，其他网址仅收藏',
+          ats: '通用职位列表 /position/编号/detail',
+          campus: '校园招聘 /campus/position/编号',
+          post: '职位列表 post_detail.html',
+          union: '校园招聘 /web/position/detail',
+          positions: '详情核对 /campus/positions/编号',
+        })
+          .map(([k, v]) => `<option value="${k}" ${c.layout === k ? 'selected' : ''}>${v}</option>`)
+          .join('')}</select></label>` +
+        input('entry', '入口名称', c.entry || '招聘入口') +
         input('aliases', '业务线或别名，用逗号分隔', (c.aliases || []).join('，')) +
         input('priority', '优先级（1 最高）', c.priority || 1) +
         input('companySector', '方向', c.sector) +
         input('note', '备注', c.note) +
-        btn('saveCompany', '保存', id, 'primary'),
+        btn('saveCompany', '保存', id, 'primary') +
+        (c.name ? btn('unfollow', '取消关注', id) : ''),
     )
+  }
+  if (op === 'unfollow') {
+    const c = S.companies[id]
+    if (!c || !confirm('从本机清单移除「' + c.name + '」？已收录的岗位和投递记录将保留。')) return
+    await call('save', { name: 'companies', value: S.companies.filter((x) => x !== c) })
+    dlg.close()
+    return refresh()
   }
   if (op === 'saveCompany') {
     const name = val('companyName'),
@@ -1210,7 +1245,15 @@ async function act(op, id) {
     if (!name || !Number.isSafeInteger(priority) || priority < 1)
       throw Error('请填写公司名称和正整数优先级')
     if (url && !/^https?:\/\//i.test(url)) throw Error('请填写完整的 http 或 https 链接')
-    if(url){const u=new URL(url);if(u.username||u.password||/token|secret|session|auth|cookie|password/i.test(u.search+u.hash))throw Error('请移除登录凭据后再保存')}
+    if (url) {
+      const u = new URL(url)
+      if (
+        u.username ||
+        u.password ||
+        /token|secret|session|auth|cookie|password/i.test(u.search + u.hash)
+      )
+        throw Error('请移除登录凭据后再保存')
+    }
     const value = S.companies.slice()
     if (value.some((c, i) => String(i) !== id && c.name.toLowerCase() === name.toLowerCase()))
       throw Error('公司已存在，请直接编辑')
@@ -1220,7 +1263,8 @@ async function act(op, id) {
       url,
       entry_checked: url === value[id]?.url ? value[id]?.entry_checked : undefined,
       priority,
-      layout: val('layout'),entry: val('entry'),
+      layout: val('layout'),
+      entry: val('entry'),
       note: val('note'),
       sector: val('companySector'),
       unverified: url === value[id]?.url ? value[id]?.unverified : '',

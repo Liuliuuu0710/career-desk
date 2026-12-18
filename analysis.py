@@ -51,6 +51,10 @@ def evaluate(job, person, cfg, resumes):
             else "超出已确认条件"
         )
     cohort = re.sub(r"(?:暂无|不招|不收|不接受)\s*(?:20)?2\d\s*届", "", text)
+    preference = re.compile(r"(?:20)?2\d\s*届(?:毕业生|在校生|学生)?\s*优先")
+    if preference.search(cohort):
+        risks.append("招聘方写明届别偏好，需核实是否接受其他届别")
+        cohort = preference.sub("", cohort)
     years = re.findall(
         r"(?:20)?(2\d)(?=\s*(?:届|(?:或|、|/|至|-)\s*(?:20)?2\d\s*届))", cohort
     )

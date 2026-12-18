@@ -125,7 +125,7 @@ def _inspect(job, resume):
         or u.username
         or u.password
         or u.port
-        or u.fragment
+        or (u.fragment and not official)
     ):
         raise ValueError("该来源请通过授权会话核读，浏览器仅打开支持的 HTTPS 职位页")
     name = json.dumps(

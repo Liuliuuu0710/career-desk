@@ -19,19 +19,25 @@ if (
     const stillHere =
       entry &&
       (await page.evaluate(
-        ({ origin, path }) =>
+        ({ origin, path, fragment }) =>
           (location.origin === origin ||
             (origin === 'https://www.xiaohongshu.com' &&
               location.origin === 'https://www.rednote.com')) &&
-          location.pathname === path,
-        { origin: target.origin, path: target.pathname },
+          location.pathname === path &&
+          location.hash === fragment,
+        { origin: target.origin, path: target.pathname, fragment: target.hash },
       ))
     // A partial public job page can retain its title after the detail request failed.
     const incomplete =
       stillHere &&
       target.hostname.endsWith('.jobs.feishu.cn') &&
       (await page.evaluate(() => /职位描述\s*--/.test(document.body?.innerText || '')))
-    if (!stillHere || incomplete) await page.goto(JOB_URL, { timeout: 16000 })
+    if (!stillHere || incomplete) {
+      const sameDocument =
+        target.hash && (await page.evaluate((origin) => location.origin === origin, target.origin))
+      await page.goto(JOB_URL, { timeout: 24000 })
+      if (sameDocument) await page.reload({ timeout: 24000 })
+    }
   } catch (error) {
     // A slow subresource can delay load even when the job is already visible.
     if (!/timeout|timed out/i.test(error.message) || /EGO_USER_TAKEOVER/.test(error.message)) throw error
@@ -53,9 +59,7 @@ if (
         throw error
     }
   }
-  if (
-    !['www.xiaohongshu.com','www.rednote.com','www.zhipin.com'].includes(new URL(JOB_URL).hostname)
-  )
+  if (!['www.xiaohongshu.com', 'www.rednote.com', 'www.zhipin.com'].includes(new URL(JOB_URL).hostname))
     await page.waitForFunction(
       () =>
         /无法投递|已下线|公司简介|Apply for this Job|Job not found|投递简历|立即申请|\n投递(?:\n|$)|\nApply(?:\n|$)|安全验证|请先登录/.test(
@@ -70,8 +74,8 @@ if (
     const text = document.body.innerText
     const requested = new URL(JOB_URL)
     if (
-      requested.search &&
-      location.search !== requested.search
+      (requested.search && location.search !== requested.search) ||
+      (requested.hash && location.hash !== requested.hash)
     )
       return { origin: location.origin, path: '' }
     if (
@@ -87,7 +91,9 @@ if (
         !(note && visible(note) && note.innerText.trim()) &&
         ([...document.querySelectorAll('.login-container,.side-bar .login-btn')].some(visible) ||
           /扫码登录|登录后查看|登录后浏览|Log in to view/i.test(text))) ||
-      /安全验证|请完成验证|滑动验证|verify you are human|请先登录|登录查看完整内容/i.test(text) ||
+      /(?:^|\n)安全验证(?:$|[，。！\n])|请完成验证|滑动验证|verify you are human|请先登录|登录查看完整内容/i.test(
+        text,
+      ) ||
       /\/(passport|login|security)(\/|\.|$)/i.test(location.pathname)
     )
       return { manual: true }
